@@ -1037,10 +1037,10 @@ void Modbus::sendTxBuffer_HAL()
 #endif
     }
 #if defined(STM32F1xx) || defined(STM32F1)
-    while ((ser_dev->Instance->SR & USART_SR_RXNE) == 1)
+    while ((ser_dev->Instance->SR & USART_SR_RXNE) != 0)
         (void)ser_dev->Instance->DR; // чтение сбрасывает RXNE/ORE
 #elif STM32G474xx
-    while ((ser_dev->Instance->ISR & USART_ISR_RXNE) == 1)
+    while ((ser_dev->Instance->ISR & USART_ISR_RXNE) != 0)
         (void)ser_dev->Instance->RDR; // чтение сбрасывает RXNE
 #endif
 
