@@ -4,6 +4,18 @@
 #endif
 #include "string.h"
 
+#ifdef STM32G474xx
+// G474: флаг переполнения ORE не сбрасывается чтением RDR (в отличие от F1),
+// только записью ORECF в ICR. Пока ORE взведён при разрешённом RXNEIE,
+// прерывание USART вызывается непрерывно и основной цикл встаёт.
+#define MB_CLEAR_ORE(uart)                         \
+    do                                             \
+    {                                              \
+        if ((uart)->ISR & USART_ISR_ORE)           \
+            (uart)->ICR = USART_ICR_ORECF;         \
+    } while (0)
+#endif
+
 /* _____PUBLIC FUNCTIONS_____________________________________________________ */
 
 /**
@@ -116,6 +128,7 @@ void Modbus::start()
 #endif
     }
 #ifdef STM32G474xx
+    MB_CLEAR_ORE(ser_dev->Instance);
     while (ser_dev->Instance->ISR & USART_ISR_RXNE)
         (void)ser_dev->Instance->RDR; // чтение сбрасывает RXNE
 #elif STM32F1
@@ -399,6 +412,7 @@ int8_t Modbus::poll()
 #elif STM32F1
     u8current = ser_dev->Instance->SR & USART_SR_RXNE;
 #elif STM32G474xx
+    MB_CLEAR_ORE(ser_dev->Instance);
     u8current = ser_dev->Instance->ISR & USART_ISR_RXNE;
 #endif
 
@@ -719,6 +733,7 @@ int8_t Modbus::poll_IRQ_HAL(bool *DO, bool *DI, uint16_t *AI, uint16_t *AO, uint
 #if defined(STM32F1xx) || defined(STM32F1)
     if ((ser_dev->Instance->SR & USART_SR_RXNE) == 0)
 #elif STM32G474xx
+    MB_CLEAR_ORE(ser_dev->Instance); // иначе при ORE без RXNE прерывание зациклится
     if ((ser_dev->Instance->ISR & USART_ISR_RXNE) == 0)
 #endif
         return 0;
@@ -887,6 +902,7 @@ int8_t Modbus::getRxBuffer()
     while (ser_dev->Instance->SR & USART_SR_RXNE)
     {
 #elif STM32G474xx
+    MB_CLEAR_ORE(ser_dev->Instance);
     while (ser_dev->Instance->ISR & USART_ISR_RXNE)
     {
 #endif
