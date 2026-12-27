@@ -1013,15 +1013,18 @@ void Modbus::sendTxBuffer_HAL()
 #endif
         // SendArr[i] = 0;    // сразу же чистим переменную
     }
-    // TXE = пуст только регистр данных, последний байт ещё уходит в линию.
-    // TC = передача завершена полностью (сброшен записью в DR/TDR выше),
-    // только после него можно переключать RS485 на приём.
 #if defined(STM32F1xx) || defined(STM32F1)
+    // F1: DIR переключается программно. TXE = пуст только регистр данных,
+    // последний байт ещё уходит в линию; TC = передача завершена полностью
+    // (сброшен записью в DR выше), только после него переключаем RS485 на приём.
     while ((ser_dev->Instance->SR & USART_SR_TC) == 0)
         ; // ждем окончания передачи последнего байта
 #elif STM32G474xx
-    while ((ser_dev->Instance->ISR & USART_ISR_TC) == 0)
-        ; // ждем окончания передачи последнего байта
+    // G474: DE переключает сам USART (HAL_RS485Ex_Init), ждать TC не нужно.
+    // С ожиданием TC (5975aab) обмен Optic_BD <-> HOLMPulse перестал работать
+    // (ответ слейва идёт из прерывания UART). Как в f98f87c: ждём место в FIFO.
+    while ((ser_dev->Instance->ISR & USART_ISR_TXE) == 0)
+        ; // ждем места в буфере (в режиме FIFO это TXFNF)
 #endif
 
     if (u8txenpin >= 1)
@@ -1042,10 +1045,9 @@ void Modbus::sendTxBuffer_HAL()
 #if defined(STM32F1xx) || defined(STM32F1)
     while ((ser_dev->Instance->SR & USART_SR_RXNE) != 0)
         (void)ser_dev->Instance->DR; // чтение сбрасывает RXNE/ORE
-#elif STM32G474xx
-    while ((ser_dev->Instance->ISR & USART_ISR_RXNE) != 0)
-        (void)ser_dev->Instance->RDR; // чтение сбрасывает RXNE
 #endif
+    // G474: RX после передачи не очищаем, как в f98f87c (там условие
+    // "== 1" не срабатывало): передача ещё идёт из FIFO.
 
     u8BufferSize = 0;
 
