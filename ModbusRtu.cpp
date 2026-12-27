@@ -117,10 +117,10 @@ void Modbus::start()
     }
 #ifdef STM32G474xx
     while (ser_dev->Instance->ISR & USART_ISR_RXNE)
-        uint8_t t = ser_dev->Instance->RDR;
+        (void)ser_dev->Instance->RDR; // чтение сбрасывает RXNE
 #elif STM32F1
     while (ser_dev->Instance->SR & USART_SR_RXNE)
-        uint8_t t = ser_dev->Instance->DR;
+        (void)ser_dev->Instance->DR; // чтение сбрасывает RXNE/ORE
 #else
     while (port->read() >= 0)
         ;
@@ -1038,10 +1038,10 @@ void Modbus::sendTxBuffer_HAL()
     }
 #if defined(STM32F1xx) || defined(STM32F1)
     while ((ser_dev->Instance->SR & USART_SR_RXNE) == 1)
-        uint8_t clear = ser_dev->Instance->DR;
+        (void)ser_dev->Instance->DR; // чтение сбрасывает RXNE/ORE
 #elif STM32G474xx
     while ((ser_dev->Instance->ISR & USART_ISR_RXNE) == 1)
-        uint8_t clear = ser_dev->Instance->RDR;
+        (void)ser_dev->Instance->RDR; // чтение сбрасывает RXNE
 #endif
 
     u8BufferSize = 0;
