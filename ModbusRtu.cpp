@@ -1013,12 +1013,15 @@ void Modbus::sendTxBuffer_HAL()
 #endif
         // SendArr[i] = 0;    // сразу же чистим переменную
     }
+    // TXE = пуст только регистр данных, последний байт ещё уходит в линию.
+    // TC = передача завершена полностью (сброшен записью в DR/TDR выше),
+    // только после него можно переключать RS485 на приём.
 #if defined(STM32F1xx) || defined(STM32F1)
-    while ((ser_dev->Instance->SR & USART_SR_TXE) == 0)
-        ; // ждем опустошения буфера
+    while ((ser_dev->Instance->SR & USART_SR_TC) == 0)
+        ; // ждем окончания передачи последнего байта
 #elif STM32G474xx
-    while ((ser_dev->Instance->ISR & USART_ISR_TXE) == 0)
-        ; // ждем опустошения буфера
+    while ((ser_dev->Instance->ISR & USART_ISR_TC) == 0)
+        ; // ждем окончания передачи последнего байта
 #endif
 
     if (u8txenpin >= 1)
